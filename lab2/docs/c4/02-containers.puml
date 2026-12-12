@@ -1,0 +1,42 @@
+@startuml
+!include <C4/C4_Container>
+
+LAYOUT_TOP_DOWN()
+skinparam defaultFontName SansSerif
+skinparam LegendFontColor #172130
+title C4 L2 - Контейнеры платформы гибридных аукционов
+
+System_Boundary(platform, "Платформа гибридных аукционов") {
+    Container(web, "Веб-приложение", "Container: SPA", "<i>React, TypeScript</i>\nИнтерфейс участника, аукциониста и организатора")
+    Container(trading, "Торги", "Container: API", "<i>Go</i>\nВедёт торги по лотам и передаёт обновления цены")
+    Container(management, "Управление аукционами", "Container: API", "<i>Go</i>\nКаталог, участие, оплата, видеозаписи и репутация")
+    ContainerDb(tradingDb, "База торгов", "Container: Database", "<i>PostgreSQL</i>\nСостояние, журнал торгов и исходящие события")
+    ContainerDb(managementDb, "База управления", "Container: Database", "<i>PostgreSQL</i>\nАукционы, участники, итоги, платежи и метаданные записей")
+    ContainerQueue(results, "Поток итогов торгов", "Container: Message stream", "<i>NATS JetStream</i>\nХранит события закрытия лотов для сервиса оплаты")
+    ContainerDb(videos, "Хранилище записей", "Container: Object storage", "<i>S3</i>\nВидеозаписи завершённых аукционов")
+}
+System_Ext(provider, "Платёжный провайдер", "Принимает оплату и сообщает её статус", $type="External System")
+
+Rel_D(web, trading, "Отправляет команды и ставки,\nподписывается на события", "HTTPS/REST, HTTPS/SSE")
+Rel_D(web, management, "Запрашивает каталог, оплату,\nзаписи и репутацию", "HTTPS/REST")
+Rel_D(web, videos, "Загружает и читает видео\nпо выданным ссылкам", "HTTPS/S3")
+Rel_R(trading, management, "Запрашивает данные лота\nи участника из зала", "HTTPS/REST")
+Rel_D(trading, tradingDb, "Фиксирует и читает ход торгов", "SQL")
+Rel_D(trading, results, "Публикует итог закрытия лота", "NATS/JetStream")
+Rel_U(results, management, "Доставляет итог для оплаты", "NATS/JetStream")
+Rel_D(management, managementDb, "Читает и сохраняет данные управления", "SQL")
+Rel_R(management, videos, "Проверяет загрузку видео", "HTTPS/S3")
+Rel_D(management, provider, "Создаёт платёж и сверяет статус", "HTTPS/REST")
+Rel_U(provider, management, "Сообщает об изменении статуса платежа", "HTTPS webhook")
+
+HIDE_STEREOTYPE()
+legend right
+|= Обозначения |
+| <#438DD5><color:white> Container - приложение, хранилище или поток </color> |
+| <#999999> External System - внешняя система |
+| Пунктир - граница системы, стрелка - направление связи |
+| Цилиндр - хранилище, форма очереди - поток сообщений |
+| SPA - одностраничное приложение, SSE - поток событий по HTTP |
+| S3 - интерфейс объектного хранилища |
+endlegend
+@enduml

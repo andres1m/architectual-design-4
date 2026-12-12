@@ -1,0 +1,66 @@
+@startuml
+!include <C4/C4_Component>
+
+LAYOUT_TOP_DOWN()
+skinparam defaultFontName SansSerif
+skinparam LegendFontColor #172130
+<style>
+rectangle {
+    HorizontalAlignment left
+}
+</style>
+title C4 L3 - Компоненты сервиса «Управление аукционами»
+
+Container(web, "Веб-приложение", "Container: SPA", "<i>React, TypeScript</i>\nИнтерфейс управления и участника")
+Container(trading, "Торги", "Container: API", "<i>Go</i>\nЗапрашивает данные лотов и участников")
+ContainerQueue(results, "Поток итогов торгов", "Container: Message stream", "<i>NATS JetStream</i>\nХранит итоги закрытых лотов")
+ContainerDb(managementDb, "База управления", "Container: Database", "<i>PostgreSQL</i>\nКаталог, профили, итоги, платежи и аудит")
+ContainerDb(videos, "Хранилище записей", "Container: Object storage", "<i>S3</i>\nВидеозаписи аукционов")
+System_Ext(provider, "Платёжный провайдер", "Принимает оплату и сообщает её статус", $type="External System")
+
+Container_Boundary(management, "Управление аукционами") {
+    Component(api, "HTTP-контроллеры", "Component", "<i>Go net/http</i>\nПринимают запросы и платёжные уведомления")
+    Component(catalog, "Каталог и участие", "Component", "<i>Go</i>\nПубликует аукционы и регистрирует участие\nFR-01 - FR-03")
+    Component(payments, "Сценарии оплаты", "Component", "<i>Go</i>\nСохраняют итоги, создают и подтверждают платежи\nFR-09")
+    Component(rules, "Правила расчётов", "Component", "<i>Go</i>\nПроверяют оплату и считают индекс\nFR-09, FR-12")
+    Component(recordings, "Сценарии работы с записями", "Component", "<i>Go</i>\nПубликуют записи и проверяют доступ\nFR-10, FR-11")
+    Component(reputation, "Сценарий просмотра репутации", "Component", "<i>Go</i>\nЧитает историю оплат и возвращает индекс\nFR-12")
+    Component(repository, "Репозиторий управления", "Component", "<i>Go database/sql</i>\nХранит данные и ведёт журнал оплаты")
+    Component(providerClient, "Платёжный адаптер", "Component", "<i>Go net/http</i>\nСоздаёт и сверяет платежи, проверяет уведомления\nFR-09")
+    Component(videoClient, "Адаптер видеохранилища", "Component", "<i>Go AWS SDK for S3</i>\nПроверяет видео и выдаёт временные ссылки\nFR-10, FR-11")
+    Component(consumer, "Обработчик итогов", "Component", "<i>Go nats.go</i>\nПолучает итоги из JetStream\nFR-09")
+}
+
+Rel_D(web, api, "Запрашивает каталог, оплату, записи и репутацию", "HTTPS/REST")
+Rel_D(trading, api, "Запрашивает лот и профиль участника", "HTTPS/REST")
+Rel_D(results, consumer, "Доставляет итог закрытия", "NATS/JetStream")
+Rel_D(api, catalog, "Управляет каталогом и участием", "вызов Go")
+Rel_D(api, payments, "Передаёт запрос оплаты или уведомление", "вызов Go")
+Rel_D(api, recordings, "Передаёт запрос к записи", "вызов Go")
+Rel_D(api, reputation, "Запрашивает индекс участника", "вызов Go")
+Rel_D(consumer, payments, "Передаёт итог лота", "вызов Go")
+Rel_D(payments, rules, "Проверяет победителя, сумму и подтверждение", "вызов Go")
+Rel_D(reputation, rules, "Вычисляет индекс по расчётам", "вызов Go")
+Rel_D(catalog, repository, "Хранит каталог и участие", "вызов Go")
+Rel_D(payments, repository, "Хранит итоги, платежи и аудит", "вызов Go")
+Rel_D(recordings, repository, "Сверяет доступ и хранит метаданные", "вызов Go")
+Rel_D(reputation, repository, "Читает историю расчётов", "вызов Go")
+Rel_D(payments, providerClient, "Создаёт платёж и сверяет статус", "вызов Go")
+Rel_D(recordings, videoClient, "Проверяет объект и выдаёт ссылку", "вызов Go")
+Rel_D(repository, managementDb, "Читает данные, сохраняет изменения и события оплаты", "SQL")
+Rel_D(providerClient, provider, "Создаёт платёж и запрашивает статус", "HTTPS/REST")
+Rel_U(provider, api, "Сообщает об изменении статуса", "HTTPS webhook")
+Rel_D(videoClient, videos, "Проверяет загруженное видео", "HTTPS/S3")
+
+HIDE_STEREOTYPE()
+legend right
+|= Обозначения |
+| <#85BBF0> Component - часть контейнера |
+| <#438DD5><color:white> Container - связанное приложение, хранилище или поток </color> |
+| <#999999> External System - внешняя система |
+| Пунктир - граница контейнера, стрелка - направление связи |
+| Цилиндр - хранилище, форма очереди - поток сообщений |
+| FR - функциональное требование ЛР №1, SPA - одностраничное приложение |
+| S3 - интерфейс объектного хранилища |
+endlegend
+@enduml
