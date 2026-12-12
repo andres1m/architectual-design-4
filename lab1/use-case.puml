@@ -1,0 +1,60 @@
+@startuml
+left to right direction
+<style>
+rectangle {
+    HorizontalAlignment left
+    RoundCorner 0
+}
+</style>
+
+skinparam monochrome true
+skinparam nodesep 18
+skinparam ranksep 44
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+
+actor "Участник" as Participant
+actor "Аукционист" as Auctioneer
+actor "Организатор" as Organizer
+actor "Платёжный\nпровайдер" as Provider
+
+rectangle "Платформа гибридных аукционов" {
+    usecase "Найти аукцион\nUC-02 [FR-02]" as UC02
+    usecase "Присоединиться к аукциону\nUC-03 [FR-03]" as UC03
+    usecase "Следить за текущей ценой\nUC-05 [FR-05]" as UC05
+    usecase "Подать онлайн-ставку\nUC-06 [FR-06]" as UC06
+    usecase "Оплатить выигранный лот\nUC-09 [FR-09]" as UC09
+    usecase "Посмотреть запись аукциона\nUC-11 [FR-11]" as UC11
+
+    usecase "Открыть торги по лоту\nUC-04 [FR-04]" as UC04
+    usecase "Внести ставку из зала\nUC-07 [FR-07]" as UC07
+    usecase "Закрыть торги по лоту\nUC-08 [FR-08]" as UC08
+
+    usecase "Опубликовать аукцион\nUC-01 [FR-01]" as UC01
+    usecase "Опубликовать запись аукциона\nUC-10 [FR-10]" as UC10
+    usecase "Посмотреть индекс репутации\nUC-12 [FR-12]" as UC12
+}
+
+Participant -- UC02
+Participant -- UC03
+Participant -- UC05
+Participant -- UC06
+Participant -- UC11
+Participant -- UC09
+Provider -- UC09
+
+UC04 -- Auctioneer
+UC07 -- Auctioneer
+UC08 -- Auctioneer
+UC01 -- Organizer
+UC10 -- Organizer
+UC12 -- Organizer
+
+' Невидимые связи задают расположение двух колонок.
+UC09 -[hidden]- UC04
+UC11 -[hidden]- UC07
+UC06 -[hidden]- UC08
+UC05 -[hidden]- UC01
+UC03 -[hidden]- UC10
+UC02 -[hidden]- UC12
+@enduml
