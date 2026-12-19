@@ -1,0 +1,66 @@
+@startuml
+!pragma layout smetana
+title База торгов · UC-06
+skinparam defaultFontName SansSerif
+skinparam classBackgroundColor #F1F8FA
+skinparam classHeaderBackgroundColor #C2E8E1
+skinparam classBorderColor #007365
+skinparam ArrowColor #234868
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+entity auctions {
+ * id : uuid <<PK>>
+ --
+ * active : boolean
+}
+entity lots {
+ * auction_id : uuid <<PK, FK>>
+ * id : uuid <<PK>>
+ --
+ * is_open : boolean
+ * current_price : bigint <<FK>>
+ leading_bid_id : uuid <<FK>>
+}
+entity participants {
+ * auction_id : uuid <<PK, FK>>
+ * user_id : uuid <<PK>>
+}
+entity bids {
+ * auction_id : uuid <<PK, FK>>
+ * id : uuid <<PK>>
+ --
+ * lot_id : uuid <<FK>>
+ * bidder_id : uuid <<FK>>
+ * amount : bigint
+ * created_at : timestamptz
+}
+entity auction_events {
+ * seq : bigint <<PK>>
+ --
+ * auction_id : uuid <<FK, U1>>
+ * bid_id : uuid <<FK, U1>>
+ * kind : text
+}
+auctions ||--o{ lots : содержит
+auctions ||--o{ participants : допускает
+auctions ||--o{ auction_events : журнал
+lots ||--o{ bids : принимает
+participants ||--o{ bids : подаёт
+lots |o..o| bids : лидер
+bids ||--o| auction_events : запись
+legend bottom
+| * | NOT NULL. Без маркера допускается NULL |
+| PK | Уникальный ключ из всех полей PK таблицы |
+| FK | Часть внешнего ключа |
+| U1 | Уникальна пара (auction_id, bid_id) |
+| lots | UNIQUE (auction_id) WHERE is_open |
+| bids | UNIQUE (auction_id, lot_id, id, amount) |
+| Остальные поля | Повторы разрешены |
+|= Кратности |= Смысл |
+| 0..1 | У лота не более одной лидирующей ставки |
+| 0..* | У лота может ещё не быть ставок |
+| 1..* | У лота с лидером есть хотя бы одна ставка |
+| *..* | Участники и лоты связаны через bids |
+endlegend
+@enduml
