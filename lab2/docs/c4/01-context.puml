@@ -1,0 +1,31 @@
+@startuml
+!include <C4/C4_Context>
+
+LAYOUT_TOP_DOWN()
+skinparam defaultFontName SansSerif
+skinparam nodesep 55
+skinparam LegendFontColor #172130
+title C4 L1 - Контекст платформы гибридных аукционов
+
+Person(participant, "Участник", "Торгуется онлайн или в зале", $type="Person")
+Person(auctioneer, "Аукционист", "Ведёт торги и вводит ставки из зала", $type="Person")
+Person(organizer, "Организатор", "Управляет аукционами и записями", $type="Person")
+System(platform, "Платформа гибридных аукционов", "Объединяет ставки из зала и онлайн, фиксирует итоги и оплату", $type="System")
+System_Ext(provider, "Платёжный провайдер", "Принимает оплату и сообщает её статус", $type="External System")
+
+Rel_D(participant, platform, "Выбирает аукцион, ставит онлайн,\nоплачивает лот и смотрит запись", "HTTPS")
+Rel_D(auctioneer, platform, "Управляет лотами и\nвносит ставки из зала", "HTTPS")
+Rel_D(organizer, platform, "Публикует аукционы и записи,\nсмотрит репутацию", "HTTPS")
+Rel_D(platform, provider, "Создаёт платёж и сверяет статус", "HTTPS/REST")
+Rel_U(provider, platform, "Сообщает об изменении статуса платежа", "HTTPS webhook")
+
+HIDE_STEREOTYPE()
+legend right
+|= Обозначения |
+| <#08427B><color:white> Person - роль пользователя </color> |
+| <#1168BD><color:white> System - проектируемая система </color> |
+| <#999999> External System - внешняя система |
+| Стрелка - направление взаимодействия |
+| HTTPS - защищённый HTTP, REST - интерфейс запросов |
+endlegend
+@enduml
