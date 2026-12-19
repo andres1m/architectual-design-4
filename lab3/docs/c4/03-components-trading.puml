@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Component>
+
+AddElementTag("uc06", $bgColor="#007365", $fontColor="#FFFFFF", $borderColor="#00483F")
+LAYOUT_TOP_DOWN()
+skinparam defaultFontName SansSerif
+skinparam LegendFontColor #172130
+title C4 L3 - Компоненты сервиса «Торги»
+
+Container(web, "Веб-приложение", "Container: SPA", "<i>React, TypeScript</i>\nИнтерфейс торгов")
+Container(management, "Управление аукционами", "Container: API", "<i>Go</i>\nДанные лотов и участников")
+ContainerDb(tradingDb, "База торгов", "Container: Database", "<i>PostgreSQL</i>\nСостояние торгов, журнал и outbox")
+ContainerQueue(results, "Поток итогов торгов", "Container: Message stream", "<i>NATS JetStream</i>\nХранит итоги закрытых лотов")
+
+Container_Boundary(trading, "Торги") {
+    Component(commands, "HTTP-контроллер торгов", "Component", "<i>Go net/http</i>\nПринимает ставки и команды аукциониста\nFR-04, FR-06 - FR-08", $tags="uc06")
+    Component(sse, "SSE-обработчик", "Component", "<i>Go net/http</i>\nОткрывает и возобновляет поток\nFR-05")
+    Component(useCases, "Сценарии торгов", "Component", "<i>Go</i>\nВыполняют команды в транзакции\nFR-04, FR-06 - FR-08", $tags="uc06")
+    Component(rules, "Правила лота", "Component", "<i>Go</i>\nПроверяют ставки, определяют победителя\nFR-04, FR-06 - FR-08", $tags="uc06")
+    Component(lots, "Репозиторий торгов", "Component", "<i>Go database/sql</i>\nБлокирует состояние аукциона и сохраняет результат", $tags="uc06")
+    Component(journal, "Журнал торгов", "Component", "<i>Go database/sql</i>\nХранит события по номерам и исходящие итоги\nFR-05, FR-08", $tags="uc06")
+    Component(stream, "Поток событий аукциона", "Component", "<i>Go</i>\nПередаёт события из журнала\nFR-05")
+    Component(managementClient, "Клиент управления", "Component", "<i>Go net/http</i>\nЗапрашивает лот и профиль участника\nFR-04, FR-07")
+    Component(publisher, "Публикатор итогов", "Component", "<i>Go nats.go</i>\nОтправляет итоги из outbox")
+}
+
+Rel_D(web, commands, "Открывает и закрывает лоты, подаёт ставки", "HTTPS/REST")
+Rel_D(web, sse, "Подписывается и возобновляет поток", "HTTPS/SSE")
+Rel_D(commands, useCases, "Передаёт проверенную команду", "вызов Go")
+Rel_D(sse, stream, "Читает события с нужного номера", "вызов Go")
+Rel_D(useCases, rules, "Применяет правила к состоянию лота", "вызов Go")
+Rel_D(useCases, lots, "Берёт блокировку и сохраняет состояние", "вызов Go")
+Rel_D(useCases, journal, "Записывает событие и исходящий итог", "вызов Go")
+Rel_R(useCases, managementClient, "Получает данные для команды", "вызов Go")
+Rel_R(managementClient, management, "Получает данные лота и профиля", "HTTPS/REST")
+Rel_D(stream, journal, "Читает события по порядку", "вызов Go")
+Rel_D(lots, tradingDb, "Читает и меняет состояние", "SQL")
+Rel_D(journal, tradingDb, "Читает и пишет события", "SQL")
+Rel_U(publisher, journal, "Читает outbox, отмечает отправку", "вызов Go")
+Rel_R(publisher, results, "Публикует итог закрытия", "NATS/JetStream")
+
+HIDE_STEREOTYPE()
+legend right
+| <#007365><color:white> UC-06 · Реализация ЛР3 </color> |
+|= Обозначения |
+| <#85BBF0> Component - часть контейнера |
+| <#438DD5><color:white> Container - связанное приложение, хранилище или поток </color> |
+| Пунктир - граница контейнера, стрелка - направление связи |
+| Цилиндр - хранилище, форма очереди - поток сообщений |
+| FR - функциональное требование ЛР №1, SPA - одностраничное приложение |
+| SSE - поток событий по HTTP, outbox - таблица исходящих событий |
+endlegend
+@enduml

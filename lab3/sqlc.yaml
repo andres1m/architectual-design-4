@@ -1,0 +1,10 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: internal/adapter/postgres/queries
+    gen:
+      go:
+        package: sqlc
+        out: internal/adapter/postgres/sqlc
+        sql_package: database/sql

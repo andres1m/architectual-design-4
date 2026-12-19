@@ -1,0 +1,75 @@
+@startuml
+title UC-06 · Онлайн-ставка на открытый лот
+hide footbox
+skinparam defaultFontName SansSerif
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #E1F4F0
+skinparam ParticipantBorderColor #007365
+skinparam ArrowColor #234868
+actor "Участник\n(curl)" as U
+participant "HTTP-контроллер\nторгов" as H
+participant "Сценарии торгов\nPlaceBidHandler" as S
+participant "Репозиторий торгов\nStore / транзакция" as R
+participant "Правила лота\nAuction" as A
+participant "Журнал торгов\nStore.Append" as J
+database "База торгов\nPostgreSQL" as D
+U -> H: POST /api/v1/auctions/{a}/lots/{l}/bids\nX-User-ID: u, amount: n
+H -> A: NewMoney(n)
+A --> H: amount
+H -> S: Handle(ctx, cmd)
+S -> R: WithinTransaction(ctx, fn)
+R -> D: BeginTx(ctx, READ COMMITTED)
+D --> R: tx
+R -> S: fn(txCtx)
+S -> R: GetForUpdate(txCtx, a)
+R -> D: LockAuction(txCtx, a) · FOR UPDATE
+D --> R: active
+opt аукцион активен
+R -> D: OpenLot(txCtx, a)
+D --> R: данные лота или ErrNoRows
+end
+note over R: lot = nil, если аукцион неактивен\nили открытого лота нет
+R -> A: RestoreAuction(a, lot)
+A --> R: auction
+R --> S: auction
+S -> R: Contains(txCtx, a, u)
+R -> D: Contains(txCtx, {a, u})
+D --> R: true
+R --> S: true
+S -> A: PlaceBid(l, u, amount)
+alt#E1F4F0 лот открыт и сумма выше текущей цены
+ A --> S: event (BidPlaced)
+ S -> R: Save(txCtx, event)
+ R -> D: InsertBid(txCtx, bid)
+ D --> R: nil
+ R -> D: UpdateLeader(txCtx, params)
+ D --> R: 1 строка
+ R --> S: nil
+ S -> J: Append(txCtx, event)
+ J -> D: AppendEvent(txCtx, {a, bidID})
+ D --> J: nil
+ J --> S: nil
+ S --> R: fn вернула nil
+ R -> D: Commit()
+ D --> R: nil
+ R --> S: nil
+ S --> H: event, nil
+ H --> U: 201 Created · bid_id, lot_id, amount, created_at
+else #FFF0E0 лот открыт и сумма не выше текущей цены
+ A --> S: BidTooLowError{CurrentPrice}
+ S --> R: fn вернула ошибку
+ R -> D: Rollback()
+ D --> R: nil
+ R --> S: BidTooLowError
+ S --> H: BidTooLowError
+ H --> U: 409 Conflict · bid_too_low, current_price
+else #FFF0E0 лот закрыт или сменился
+ A --> S: ErrLotNotActive
+ S --> R: fn вернула ошибку
+ R -> D: Rollback()
+ D --> R: nil
+ R --> S: ErrLotNotActive
+ S --> H: ErrLotNotActive
+ H --> U: 409 Conflict · lot_not_active
+end
+@enduml
